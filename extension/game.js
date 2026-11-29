@@ -1243,7 +1243,7 @@
     panel(24, 22, 208, 170);
     T('RETRO', 128, 34, LOGO, 4, 'center');
     T('RUSH', 128, 58, LOGO, 4, 'center');
-    T('- ENDLESS HIGHWAY -', 128, 84, P.e, 1, 'center');
+    T('- LIFE IS A HIGHWAY -', 128, 84, P.e, 1, 'center');
     // Car picker: the chosen car framed at full brightness, the others dimmed.
     S.playerCars.forEach((c, i) => {
       const cx = 128 + (i - carIdx) * 40, sel = i === carIdx;

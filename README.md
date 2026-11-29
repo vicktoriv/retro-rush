@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/logo.png" alt="Retro Rush: Endless Highway" width="520"></p>
+<p align="center"><img src="docs/images/logo.png" alt="Retro Rush: Life is a Highway" width="520"></p>
 
 An endless top-down highway racer with pixel art, drawn on a plain HTML canvas. It runs fully offline, with no build step and no dependencies.
 
