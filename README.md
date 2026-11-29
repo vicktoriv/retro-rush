@@ -15,6 +15,15 @@ Download or clone this repository, then open `index.html` in your browser.
 3. Click **Load unpacked** and choose the `extension` folder (or unzip `Retro Rush.zip` and choose the folder inside).
 4. Click the Retro Rush icon in the toolbar to play.
 
+### Updating to a new version
+
+1. Get the latest files: pull the repository, or download the new `Retro Rush.zip`.
+2. If you use the zip, unzip it and replace the old `extension` folder with the new one, in the same place.
+3. Open `chrome://extensions` and click the reload button on Retro Rush.
+4. Close any open game tab and open the game again.
+
+If you play by opening `index.html`, just refresh the page.
+
 ## Controls
 
 | Key | Action |
