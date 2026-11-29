@@ -80,7 +80,8 @@ Touch a service truck to use it. Each works once and is worth 500 points.
 
 ### Repair truck
 
-- Fixes all damage and restores all three car lives.
+- Repairs all damage to the car: dents, cracked windshield, smoke, side pull, fuel leak, reduced top speed and built-up scratches.
+- Lost car lives stay lost until you start a new game.
 - Only appears when your car is damaged, after a random wait.
 
 <p align="center"><img src="docs/images/repair-truck.png" alt="Damaged car with a repair truck ahead" width="720"></p>
@@ -91,22 +92,25 @@ Touch a service truck to use it. Each works once and is worth 500 points.
 
 - **Speed:** needle, arc gauge and digital readout, up to 400 km/h.
 - **Fuel:** ten bars that turn red and blink when low.
-- **Car:** three lives, greyed out from right to left as you take damage.
+- **Car:** three lives, greyed out from right to left with each hit.
 - **Gear:** automatic, shifting to gear 2 at 200 km/h.
 - **Sound:** click to mute or unmute.
 
 ### Fuel
 
-Fuel burns as you drive, faster at higher speed and when damaged. The run ends when the tank is empty.
+Fuel burns as you drive, faster at higher speed and when damaged. The run ends when the tank is empty or the third life is lost.
 
 ### Damage
 
-| State | Top speed | Effect |
+Each hit costs one life for the rest of the run. The first two also damage the car until a repair truck fixes it.
+
+| Damage since last repair | Top speed | Effect |
 | --- | --- | --- |
-| Healthy | 400 km/h | None |
+| None | 400 km/h | None |
 | 1 hit | 360 km/h | Pulls to one side, leaks fuel |
 | 2 hits | 300 km/h | Pulls harder, leaks more |
-| 3rd hit | Wrecked | Lose 15 fuel and up to 500 points, restart with one hit still on the car |
+
+Losing the third life wrecks the car and ends the game.
 
 What counts as a hit:
 

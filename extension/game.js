@@ -38,8 +38,8 @@
     repair: { w: 15, h: 47, sw: 17, min: 100, max: 125, ai: 'straight' },
   };
   const FUEL_GAIN = 25, FUEL_NEED = 65, FADE_T = 28, START_Y = 16, TOOL_LIFE = 55;
-  // Damage: 3rd hard hit totals the car; top speed drops with each level; edge scrapes below
-  // EDGE_SAFE_SPEED only skid.
+  // Damage: each hard hit costs a life for the rest of the run and the 3rd totals the car; top
+  // speed drops with each damage level; edge scrapes below EDGE_SAFE_SPEED only skid.
   const TOTALLED = 3, DAMAGE_TOP = [400, 360, 300], EDGE_SAFE_SPEED = 160, SMOKE_T = 50;
   // Per damage level: sideways steering pull (px/frame at speed) and fuel-burn multiplier (leak).
   const DAMAGE_PULL = [0, 0.22, 0.45], DAMAGE_FUEL = [1, 1.3, 1.7];
@@ -204,7 +204,7 @@
     runSeed = (Math.random() * 4294967296) >>> 0;
     segCache = new Map();
     camY = 0;
-    player = { x: 128, y: 0, speed: 0, skid: 0, yaw: 0, state: 'drive', boomT: 0, inv: 0, damage: 0, hitCool: 0, smokeT: 0, pullDir: 0, scratch: 0 };
+    player = { x: 128, y: 0, speed: 0, skid: 0, yaw: 0, state: 'drive', boomT: 0, damage: 0, lost: 0, hitCool: 0, smokeT: 0, pullDir: 0, scratch: 0 };
     marks = []; toolFx = [];
     fuel = 100; score = 0;
     rivals = []; parts = []; booms = []; popups = [];
@@ -247,10 +247,9 @@
   function updatePlay() {
     const p = player;
     let dist = 0;
-    if (p.inv > 0) p.inv--;
 
     if (p.state === 'boom') {
-      if (--p.boomT <= 0) respawn();
+      if (--p.boomT <= 0) { gameOver(); return; }
     } else {
       const dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
       if (fuel <= 0) p.speed = Math.max(0, p.speed - 1.5);
@@ -506,99 +505,100 @@
   function collide() {
     const p = player;
     if (p.state !== 'drive') return;
-    if (p.inv <= 0) {
-      for (const r of rivals) {
-        const dx = p.x - r.x, dy = p.y - r.y;
-        const ox = (12 + r.spec.w) / 2 - Math.abs(dx), oy = (20 + r.spec.h) / 2 - Math.abs(dy);
-        if (ox <= 0 || oy <= 0) continue;
-        if (r.type === 'fuel' || r.type === 'repair') {
-          // Touching a service truck uses it (once); it then fades away and you drive straight through.
-          if (!r.used) {
-            r.used = true;
-            r.fade = FADE_T;
-            score += 500;
-            if (r.type === 'fuel') {
-              fuel = Math.min(100, fuel + FUEL_GAIN);
-              popup(r.x, r.y, 'FUEL +' + FUEL_GAIN, P.m);
-              sparkle(r.x, r.y, [P.m, P.j, P.f, P.e]);
-              Sound.knock();
-              Sound.pickup();
-            } else {
-              p.damage = 0;
-              p.smokeT = 0;
-              p.pullDir = 0;
-              popup(r.x, r.y, 'REPAIRED!', P.j);
-              toolBurst(r.x, r.y);
-              Sound.knock();
-              Sound.repair();
-            }
+    for (const r of rivals) {
+      const dx = p.x - r.x, dy = p.y - r.y;
+      const ox = (12 + r.spec.w) / 2 - Math.abs(dx), oy = (20 + r.spec.h) / 2 - Math.abs(dy);
+      if (ox <= 0 || oy <= 0) continue;
+      if (r.type === 'fuel' || r.type === 'repair') {
+        // Touching a service truck uses it (once); it then fades away and you drive straight through.
+        if (!r.used) {
+          r.used = true;
+          r.fade = FADE_T;
+          score += 500;
+          if (r.type === 'fuel') {
+            fuel = Math.min(100, fuel + FUEL_GAIN);
+            popup(r.x, r.y, 'FUEL +' + FUEL_GAIN, P.m);
+            sparkle(r.x, r.y, [P.m, P.j, P.f, P.e]);
+            Sound.knock();
+            Sound.pickup();
+          } else {
+            p.damage = 0;
+            p.scratch = 0;
+            p.smokeT = 0;
+            p.pullDir = 0;
+            popup(r.x, r.y, 'REPAIRED!', P.j);
+            toolBurst(r.x, r.y);
+            Sound.knock();
+            Sound.repair();
           }
-          continue;
         }
-        if (r.y < p.y) {
-          // Hit from behind is the other car's fault: it backs off (and swerves); you only get a nudge.
-          r.y = p.y - (20 + r.spec.h) / 2 - 1;
-          r.speed = Math.min(r.speed, p.speed);
-          r.target = p.x > r.x ? -0.9 : 0.9;
-          if (!r.bumped) { r.bumped = true; p.skid = (Math.sign(dx) || 1) * 0.8; shake = 3; Sound.skid(); Sound.knock(); }
-          continue;
-        }
-        // You hit it. Only a fast rear-end wrecks you; side contact at any speed is just a skid.
-        const rearEnd = ox >= oy;
-        if (rearEnd && p.speed - r.speed < 60) {
-          // Slow nose-to-tail tap: drop back behind it and match its speed.
-          p.y = r.y - (20 + r.spec.h) / 2 - 1;
-          p.speed = Math.min(p.speed, r.speed * 0.9);
-          shake = 2;
-          if (!r.tapped) { r.tapped = true; Sound.skid(); Sound.knock(); }
-          continue;
-        }
-        if (!rearEnd) {
-          // Side swipe: a bounce and a skid. Harder bumps (faster, or steering into the car) cost
-          // more speed and score and scratch the car; enough scratches add up to a damage level.
-          const s = Math.sign(dx) || 1;
-          const into = ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) === -s;
-          const sev = clamp((p.speed - 80) / 250, 0, 1) + (into ? 0.3 : 0);
-          p.x += s * (ox + 0.5);
-          p.skid = s * 1.1;
-          p.speed *= 0.92 - 0.1 * Math.min(1, sev);
-          if (frame - (r.swipedAt || -99) > 30) {
-            r.swipedAt = frame;
-            p.scratch += sev * 0.4;
-            if (sev > 0.5) {
-              const loss = Math.min(Math.floor(score), 100);
-              score -= loss;
-              popup(p.x, p.y, loss ? 'SCRAPE -' + loss : 'SCRAPE!', P.l);
-            }
-            if (p.scratch >= 1) { p.scratch = 0; if (damage(s)) return; }
+        continue;
+      }
+      if (r.y < p.y) {
+        // Hit from behind is the other car's fault: it backs off (and swerves); you only get a nudge.
+        r.y = p.y - (20 + r.spec.h) / 2 - 1;
+        r.speed = Math.min(r.speed, p.speed);
+        r.target = p.x > r.x ? -0.9 : 0.9;
+        if (!r.bumped) { r.bumped = true; p.skid = (Math.sign(dx) || 1) * 0.8; shake = 3; Sound.skid(); Sound.knock(); }
+        continue;
+      }
+      // You hit it. Only a fast rear-end wrecks you; side contact at any speed is just a skid.
+      const rearEnd = ox >= oy;
+      if (rearEnd && p.speed - r.speed < 60) {
+        // Slow nose-to-tail tap: drop back behind it and match its speed.
+        p.y = r.y - (20 + r.spec.h) / 2 - 1;
+        p.speed = Math.min(p.speed, r.speed * 0.9);
+        shake = 2;
+        if (!r.tapped) { r.tapped = true; Sound.skid(); Sound.knock(); }
+        continue;
+      }
+      if (!rearEnd) {
+        // Side swipe: a bounce and a skid. Harder bumps (faster, or steering into the car) cost
+        // more speed and score and scratch the car; enough scratches add up to a damage level.
+        const s = Math.sign(dx) || 1;
+        const into = ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) === -s;
+        const sev = clamp((p.speed - 80) / 250, 0, 1) + (into ? 0.3 : 0);
+        p.x += s * (ox + 0.5);
+        p.skid = s * 1.1;
+        p.speed *= 0.92 - 0.1 * Math.min(1, sev);
+        if (frame - (r.swipedAt || -99) > 30) {
+          r.swipedAt = frame;
+          p.scratch += sev * 0.4;
+          if (sev > 0.5) {
+            const loss = Math.min(Math.floor(score), 100);
+            score -= loss;
+            popup(p.x, p.y, loss ? 'SCRAPE -' + loss : 'SCRAPE!', P.l);
           }
-          r.lane = clamp(r.lane - s * 0.15, -1, 1);
-          r.target = r.lane;
-          shake = 3;
-          Sound.skid();
-          Sound.knock();
-        } else {
-          // Fast rear-end: a damaging hit. Bounce back behind it unless this one totals the car.
-          if (damage(0)) { r.dead = true; explode(r.x, r.y); return; }
-          p.y = r.y - (20 + r.spec.h) / 2 - 1;
-          p.speed = Math.min(p.speed, r.speed * 0.6);
+          if (p.scratch >= 1) { p.scratch = 0; if (damage(s)) return; }
         }
+        r.lane = clamp(r.lane - s * 0.15, -1, 1);
+        r.target = r.lane;
+        shake = 3;
+        Sound.skid();
+        Sound.knock();
+      } else {
+        // Fast rear-end: a damaging hit. Bounce back behind it unless this one totals the car.
+        if (damage(0)) { r.dead = true; explode(r.x, r.y); return; }
+        p.y = r.y - (20 + r.spec.h) / 2 - 1;
+        p.speed = Math.min(p.speed, r.speed * 0.6);
       }
     }
   }
 
-  // A hard hit. Hits 1 and 2 dent the car (it keeps driving, slower, smoking); hit 3 totals it.
+  // A hard hit. It costs a life; the first two dent the car (it keeps driving, slower, smoking),
+  // losing the third totals it and ends the run.
   // side = direction to shove the car (0 = none). Returns true if the car was totalled.
   function damage(side) {
     const p = player;
     if (p.state === 'boom' || p.hitCool > 0) return false;
-    p.damage++;
+    p.lost++;
     p.scratch = 0;
-    if (p.damage >= TOTALLED) {
+    if (p.lost >= TOTALLED) {
       popup(p.x, p.y, 'TOTALLED!', P.l);
       crash();
       return true;
     }
+    p.damage++;
     p.hitCool = 45;
     p.smokeT = SMOKE_T;
     if (!p.pullDir) p.pullDir = Math.random() < 0.5 ? -1 : 1;
@@ -625,34 +625,13 @@
       : (Math.random() < 0.5 ? 240 + Math.random() * 240 : 720 + Math.random() * 480);
   }
 
-  // Wrecking must never beat waiting for the tow truck: it costs fuel and score, and the car
-  // comes back only patched up (damage 1), so only a repair truck fully fixes it.
-  const WRECK_FUEL = 15, WRECK_SCORE = 500;
   function crash() {
     const p = player;
     if (p.state === 'boom') return;
     p.state = 'boom'; p.boomT = 70; p.speed = 0; p.skid = 0; p.yaw = 0;
-    fuel = Math.max(0, fuel - WRECK_FUEL);
-    const loss = Math.min(Math.floor(score), WRECK_SCORE);
-    score -= loss;
-    if (loss) popup(p.x, p.y - 14, '-' + loss, P.l);
     explode(p.x, p.y);
     shake = 14;
     Sound.crash();
-  }
-
-  function respawn() {
-    const p = player;
-    p.x = roadAt(p.y).c;
-    p.state = 'drive';
-    p.inv = 110;
-    p.damage = 1;
-    p.scratch = 0;
-    p.pullDir = Math.random() < 0.5 ? -1 : 1;
-    p.smokeT = SMOKE_T;
-    repairAcc = 0;
-    scheduleRepair();
-    rivals = rivals.filter(r => Math.abs(r.y - p.y) > 70);
   }
 
   function explode(x, wy) {
@@ -819,8 +798,7 @@
     ctx.fillStyle = `rgba(8,10,36,${0.68 * dark})`;
     ctx.fillRect(0, 0, W, PLAY_H);
     const cars = rivals.filter(r => !r.fade).map(r => ({ x: r.x, y: Math.round(sy(r.y)), w: r.spec.sw, h: r.spec.h + 2, bike: r.type === 'bike' }));
-    // Headlights blink along with the car while it flashes back in after a respawn.
-    if (player.state === 'drive' && !playerBlinkOff()) cars.push({ x: player.x, y: PLAYER_SY, w: 14, h: 22, bike: false });
+    if (player.state === 'drive') cars.push({ x: player.x, y: PLAYER_SY, w: 14, h: 22, bike: false });
     for (const c of cars) {
       const top = c.y - c.h / 2, bot = c.y + c.h / 2;
       const lamps = c.bike ? [0] : [-(c.w / 2 - 3), c.w / 2 - 3];
@@ -857,7 +835,7 @@
     ctx.globalAlpha = 1;
 
     // Your car stays fully lit at night, on a soft glow, so it never blends in with traffic.
-    if (player.state === 'drive' && !playerBlinkOff()) {
+    if (player.state === 'drive') {
       const glow = ctx.createRadialGradient(player.x, PLAYER_SY, 4, player.x, PLAYER_SY, 20);
       glow.addColorStop(0, `rgba(255,236,190,${0.35 * dark})`);
       glow.addColorStop(1, 'rgba(255,236,190,0)');
@@ -976,10 +954,10 @@
     T('E', bx + bw + 7, bottom - 5, '#ff6b6b');
 
     // Damage: three little cars, one greys out per hard hit, right to left
-    // (the third means totalled).
+    // (the third means totalled). Lost lives stay lost, even after a repair.
     T('CAR', x + 7, bottom + 5, '#8a8f99');
     for (let i = 0; i < TOTALLED; i++) {
-      drawCarIcon(x + 20 + i * 8, bottom + 4, i >= TOTALLED - player.damage);
+      drawCarIcon(x + 20 + i * 8, bottom + 4, i >= TOTALLED - player.lost);
     }
 
     // Gear indicator.
@@ -1179,7 +1157,7 @@
       }
     }
     const p = player;
-    if (!p || p.state === 'boom' || playerBlinkOff()) return;
+    if (!p || p.state === 'boom') return;
     ctx.save();
     ctx.translate(Math.round(p.x) + 1, PLAYER_SY + 1);
     if (p.yaw) ctx.rotate(p.yaw);
@@ -1187,11 +1165,9 @@
     ctx.restore();
   }
 
-  const playerBlinkOff = () => player.inv > 0 && (frame >> 2) & 1;
-
   function drawPlayer() {
     const p = player;
-    if (p.state === 'boom' || playerBlinkOff()) return;
+    if (p.state === 'boom') return;
     ctx.save();
     ctx.translate(Math.round(p.x), PLAYER_SY);
     if (p.yaw) ctx.rotate(p.yaw);
@@ -1269,8 +1245,9 @@
 
   function drawOver() {
     panel(36, 50, 184, 110);
-    T('OUT OF FUEL', 129, 63, P.a, 2, 'center');
-    T('OUT OF FUEL', 128, 62, P.l, 2, 'center');
+    const why = player.lost >= TOTALLED ? 'WRECKED' : 'OUT OF FUEL';
+    T(why, 129, 63, P.a, 2, 'center');
+    T(why, 128, 62, P.l, 2, 'center');
     T('SCORE ' + Math.floor(score), 128, 84, P.f, 1, 'center');
     T('DISTANCE ' + (player.y * M_PER_PX / 1000).toFixed(1) + ' KM', 128, 96, P.f, 1, 'center');
     T('HI ' + hi, 128, 108, P.p, 1, 'center');
