@@ -1,6 +1,8 @@
-# Retro Rush
+<p align="center"><img src="docs/images/logo.png" alt="Retro Rush: Endless Highway" width="520"></p>
 
 An endless top-down highway racer with pixel art, drawn on a plain HTML canvas. It runs fully offline, with no build step and no dependencies.
+
+<p align="center"><img src="docs/images/title.png" alt="Title screen with car selection" width="720"></p>
 
 ## Play
 
@@ -24,15 +26,97 @@ Download or clone this repository, then open `index.html` in your browser.
 | P or Esc | Pause, resume |
 | M, or click the SOUND box | Mute, unmute |
 
-## How it works
+## Your cars
 
-- **Fuel:** it burns as you drive. Touch a fuel tanker to top up. The run ends when the tank is empty.
-- **Car lives:** each hard hit greys out one of the three car icons, makes the car pull to one side and leak fuel, and lowers its top speed.
-- **Wrecks:** the third hit wrecks the car. You lose fuel and score, and restart with one life restored.
-- **Repairs:** touch a repair tow truck to fix all damage.
-- **Scrapes:** side swipes cost speed, hard ones cost score, and enough of them count as a hit.
-- **Scenery:** the road passes through Town, Green Valley, Desert and Rocky Canyons, with a day and night cycle.
-- **Saved locally:** your high score and chosen car are kept in the browser.
+Pick one on the title screen; your choice is remembered. All three drive the same.
+
+![Red GT, Yellow Muscle and Green Rally](docs/images/cars-player.png)
+
+## Traffic
+
+Calm traffic early on. Police and rival racers become more common the further you go.
+
+![Sedan, taxi, van, bike, truck and bus](docs/images/cars-traffic.png)
+
+![Racer, speeder, police and ambulance](docs/images/cars-rivals.png)
+
+| Vehicle | Behaviour |
+| --- | --- |
+| Sedan, taxi, van, truck, bus, ambulance | Hold their lane |
+| Bike | Weaves gently |
+| Police | Weaves widely |
+| Racer | Cuts into your lane once |
+| Speeder | Comes up from behind, swerves round you and cuts in front. A flashing arrow warns you |
+
+## Scenes
+
+The road changes every 5 km, then the cycle repeats.
+
+| Town | Green Valley |
+| --- | --- |
+| ![Town](docs/images/zone-town.png) | ![Green Valley](docs/images/zone-valley.png) |
+| **Desert** | **Rocky Canyons** |
+| ![Desert](docs/images/zone-desert.png) | ![Rocky Canyons](docs/images/zone-canyon.png) |
+
+### Day and night
+
+Each 12 km cycle is 6 km of day, 1 km of dusk, 4 km of night and 1 km of dawn. At night, vehicles use headlights and tail lights.
+
+<p align="center"><img src="docs/images/night.png" alt="Night driving with headlights" width="720"></p>
+
+## Service trucks
+
+![Fuel tanker and repair truck](docs/images/trucks-service.png)
+
+Touch a service truck to use it. Each works once and is worth 500 points.
+
+### Fuel tanker
+
+- Adds 25 fuel.
+- Only appears when your fuel is below 65.
+- Honks so you can hear it coming.
+
+<p align="center"><img src="docs/images/fuel-tanker.png" alt="Low fuel with a fuel tanker ahead" width="720"></p>
+
+### Repair truck
+
+- Fixes all damage and restores all three car lives.
+- Only appears when your car is damaged, after a random wait.
+
+<p align="center"><img src="docs/images/repair-truck.png" alt="Damaged car with a repair truck ahead" width="720"></p>
+
+## Mechanics
+
+### Dashboard
+
+- **Speed:** needle, arc gauge and digital readout, up to 400 km/h.
+- **Fuel:** ten bars that turn red and blink when low.
+- **Car:** three lives, greyed out from right to left as you take damage.
+- **Gear:** automatic, shifting to gear 2 at 200 km/h.
+- **Sound:** click to mute or unmute.
+
+### Fuel
+
+Fuel burns as you drive, faster at higher speed and when damaged. The run ends when the tank is empty.
+
+### Damage
+
+| State | Top speed | Effect |
+| --- | --- | --- |
+| Healthy | 400 km/h | None |
+| 1 hit | 360 km/h | Pulls to one side, leaks fuel |
+| 2 hits | 300 km/h | Pulls harder, leaks more |
+| 3rd hit | Wrecked | Lose 15 fuel and up to 500 points, restart with one hit still on the car |
+
+What counts as a hit:
+
+- Running into the back of a vehicle with a large speed difference.
+- Scraping the road edge at 160 km/h or more. Slower scrapes only make you skid.
+- Several side swipes. Each costs speed, and hard ones cost up to 100 points.
+
+### Scoring
+
+Points build up with distance. Passing a vehicle adds 50, and using a service truck adds 500. Your high score is saved in the browser.
 
 ## Files
 
@@ -43,3 +127,4 @@ Download or clone this repository, then open `index.html` in your browser.
 | `sprites.js` | Pixel art and font |
 | `audio.js` | Music and sound effects |
 | `extension/` | Chrome extension build (a copy of the files above, plus manifest and icons) |
+| `docs/images/` | Images used in this README |
